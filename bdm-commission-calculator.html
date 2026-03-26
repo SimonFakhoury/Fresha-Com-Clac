@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BDM Commission & Clawback Calculator</title>
+<style>
+  :root {
+    --primary: #6C5CE7;
+    --primary-light: #a29bfe;
+    --primary-dark: #5A4BD1;
+    --bg: #f8f9fa;
+    --card: #ffffff;
+    --text: #2d3436;
+    --text-muted: #636e72;
+    --border: #dfe6e9;
+    --success: #00b894;
+    --warning: #fdcb6e;
+    --danger: #d63031;
+    --info: #0984e3;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.6; padding: 20px;
+  }
+  .container { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 1.75rem; font-weight: 700; margin-bottom: 4px; }
+  .subtitle { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 28px; }
+  .tabs {
+    display: flex; gap: 4px; margin-bottom: 24px;
+    background: var(--border); border-radius: 10px; padding: 4px;
+  }
+  .tab {
+    flex: 1; padding: 12px 16px; text-align: center; border: none;
+    background: transparent; border-radius: 8px; cursor: pointer;
+    font-size: 0.95rem; font-weight: 600; color: var(--text-muted); transition: all 0.2s;
+  }
+  .tab.active {
+    background: var(--card); color: var(--primary);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  }
+  .tab:hover:not(.active) { color: var(--text); }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card {
+    background: var(--card); border-radius: 12px; padding: 24px;
+    margin-bottom: 20px; border: 1px solid var(--border);
+  }
+  .card-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 20px; color: var(--primary); }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group.full-width { grid-column: 1 / -1; }
+  label { font-size: 0.85rem; font-weight: 600; color: var(--text-muted); }
+  .label-hint { font-weight: 400; font-size: 0.78rem; opacity: 0.8; }
+  input, select {
+    padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 8px;
+    font-size: 0.95rem; transition: border-color 0.2s; background: var(--card); color: var(--text);
+  }
+  input:focus, select:focus {
+    outline: none; border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(108,92,231,0.1);
+  }
+  .currency-wrap { position: relative; }
+  .currency-wrap span {
+    position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--text-muted); font-size: 0.95rem; pointer-events: none;
+  }
+  .currency-wrap input { padding-left: 24px; width: 100%; }
+  .btn {
+    padding: 12px 24px; background: var(--primary); color: #fff; border: none;
+    border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer;
+    transition: background 0.2s; width: 100%; margin-top: 8px;
+  }
+  .btn:hover { background: var(--primary-dark); }
+  .result-card {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: #fff; border-radius: 12px; padding: 24px; margin-top: 20px;
+  }
+  .result-card h3 { font-size: 0.9rem; font-weight: 500; opacity: 0.85; margin-bottom: 4px; }
+  .result-card .big-number { font-size: 2rem; font-weight: 700; margin-bottom: 16px; }
+  .result-breakdown {
+    display: flex; flex-direction: column; gap: 10px;
+    padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.2);
+  }
+  .result-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; flex-wrap: wrap; gap: 4px; }
+  .result-row .rlabel { opacity: 0.85; }
+  .result-row .rvalue { font-weight: 600; text-align: right; }
+  .badge {
+    display: inline-block; padding: 2px 10px; border-radius: 20px;
+    font-size: 0.8rem; font-weight: 600;
+  }
+  .badge-success { background: rgba(0,184,148,0.2); color: #00b894; }
+  .badge-warning { background: rgba(253,203,110,0.2); color: #e17055; }
+  .badge-danger { background: rgba(214,48,49,0.2); color: #d63031; }
+  .badge-info { background: rgba(9,132,227,0.15); color: var(--info); }
+  .clawback-positive { background: linear-gradient(135deg, var(--success), #00a381); }
+  .clawback-negative { background: linear-gradient(135deg, var(--danger), #b71c1c); }
+  .accel-table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.85rem; }
+  .accel-table th, .accel-table td {
+    padding: 8px 12px; text-align: center; border-bottom: 1px solid var(--border);
+  }
+  .accel-table th { background: var(--bg); font-weight: 600; color: var(--text-muted); }
+  .info-box {
+    background: rgba(108,92,231,0.06); border-left: 3px solid var(--primary);
+    border-radius: 0 8px 8px 0; padding: 12px 16px;
+    font-size: 0.85rem; color: var(--text-muted); margin-top: 16px;
+  }
+  .sep { border: none; border-top: 1px solid rgba(255,255,255,0.2); width: 100%; margin: 4px 0; }
+  .arrow-flow {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    margin: 16px 0; flex-wrap: wrap;
+  }
+  .arrow-step {
+    background: rgba(108,92,231,0.08); border: 1px solid var(--primary-light);
+    border-radius: 8px; padding: 8px 14px; font-size: 0.82rem;
+    font-weight: 600; color: var(--primary-dark); text-align: center;
+  }
+  .arrow-icon { color: var(--primary-light); font-size: 1.2rem; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>BDM Commission Calculator</h1>
+  <p class="subtitle">Business Development &#8212; Commission &amp; Retention Adjustment Calculator</p>
+
+  <div class="tabs">
+    <button class="tab active" id="tab-comm" onclick="switchTab('comm')">Commission Calculator</button>
+    <button class="tab" id="tab-claw" onclick="switchTab('claw')">Retention Adjustment (Clawback)</button>
+  </div>
+
+  <!-- ===== COMMISSION TAB ===== -->
+  <div id="panel-comm" class="panel active">
+    <div class="card">
+      <div class="card-title">BDM Details</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Ramp Month</label>
+          <select id="c-ramp">
+            <option value="0">M0 &#8212; No Target / No Commission</option>
+            <option value="1">M1 &#8212; 50% of Target</option>
+            <option value="2" selected>M2+ &#8212; 100% of Target</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Monthly Target (MRR) <span class="label-hint">Set by Market / Role</span></label>
+          <div class="currency-wrap"><span>$</span>
+            <input type="number" id="c-target" value="1400" min="0" step="100">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Variable ($) <span class="label-hint">Base commission at 100% &#8212; per BDM</span></label>
+          <div class="currency-wrap"><span>$</span>
+            <input type="number" id="c-variable" value="1000" min="0" step="50">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Number of Deals Signed</label>
+          <input type="number" id="c-deals" value="3" min="0" step="1">
+        </div>
+        <div class="form-group full-width">
+          <label>MRR Generated This Month</label>
+          <div class="currency-wrap"><span>$</span>
+            <input type="number" id="c-mrr" value="1800" min="0" step="100">
+          </div>
+        </div>
+      </div>
+      <button class="btn" onclick="calcComm()">Calculate Commission</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Accelerator Structure Reference</div>
+      <table class="accel-table">
+        <thead><tr><th>Deals</th><th>1&#8211;3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8+</th></tr></thead>
+        <tbody><tr><td style="font-weight:600">Multiplier</td><td>1.0x</td><td>1.2x</td><td>1.4x</td><td>1.6x</td><td>1.8x</td><td>2.0x</td></tr></tbody>
+      </table>
+      <div class="info-box">
+        <strong>Key Rules:</strong><br>
+        Below 70% achievement: no commission earned.<br>
+        70%&#8211;99%: 2x decelerator on each 1% below 100%.<br>
+        100%: full variable earned.<br>
+        101%&#8211;175%: accelerator on each 1% above 100% (based on deal count).<br>
+        Cap at 175% achievement. M1 capped at 100% until fully loaded target exceeded.
+      </div>
+    </div>
+
+    <div id="comm-result"></div>
+  </div>
+
+  <!-- ===== CLAWBACK TAB ===== -->
+  <div id="panel-claw" class="panel">
+    <div class="card">
+      <div class="card-title">Retention Adjustment Details</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>MRR Target</label>
+          <div class="currency-wrap"><span>$</span>
+            <input type="number" id="k-target" value="1400" min="0" step="100">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Variable ($) <span class="label-hint">Base commission at 100%</span></label>
+          <div class="currency-wrap"><span>$</span>
+            <input type="number" id="k-variable" value="1000" min="0" step="50">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Number of Deals Signed (M0)</label>
+          <input type="number" id="k-deals" value="5" min="0" step="1">
+        </div>
+        <div class="form-group">
+          <label>M0 MRR Achievement</label>
+          <div class="currency-wrap"><span>$</span>
+            <input type="number" id="k-mrr0" value="1200" min="0" step="100">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>M4 MRR Churn <span class="label-hint">Revenue lost by Month 4</span></label>
+          <div class="currency-wrap"><span>$</span>
+            <input type="number" id="k-churn" value="150" min="0" step="50">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Ramp Month (at time of signing)</label>
+          <select id="k-ramp">
+            <option value="1">M1 &#8212; 50% of Target</option>
+            <option value="2" selected>M2+ &#8212; 100% of Target</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn" onclick="calcClaw()">Calculate Retention Adjustment</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">How Retention Adjustment Works</div>
+      <div class="arrow-flow">
+        <div class="arrow-step">M0<br>BDM signs deals</div>
+        <div class="arrow-icon">&#8594;</div>
+        <div class="arrow-step">End of M1<br>Full commission paid</div>
+        <div class="arrow-icon">&#8594;</div>
+        <div class="arrow-step">3-month tracking</div>
+        <div class="arrow-icon">&#8594;</div>
+        <div class="arrow-step">End of M4<br>Retention reviewed</div>
+      </div>
+      <div class="info-box" style="margin-top:0">
+        <strong>The commission is re-calculated</strong> using adjusted MRR (original MRR minus churn). The difference between what was paid and what should have been paid is deducted from the Month 4 commission.<br><br>
+        <strong>Example 1:</strong> Target $1,000 &#183; Variable $500 &#183; M0 MRR $1,200 (120%) &#183; Churn $150<br>
+        New MRR = $1,050 (105%) &#8594; recalculated commission is lower &#8594; difference is deducted<br><br>
+        <strong>Example 2:</strong> Same setup &#183; Churn $900<br>
+        New MRR = $300 (30%) &#8594; below 70% threshold &#8594; full clawback of original commission
+      </div>
+    </div>
+
+    <div id="claw-result"></div>
+  </div>
+</div>
+
+<script>
+  /* ========== HELPERS ========== */
+  function getEl(id) { return document.getElementById(id); }
+  function getVal(id) { var el = document.getElementById(id); return el ? (parseFloat(el.value) || 0) : 0; }
+  function getInt(id) { var el = document.getElementById(id); return el ? (parseInt(el.value, 10) || 0) : 0; }
+  function fmt(n) { return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function pct(n) { return n.toFixed(1) + '%'; }
+
+  function getAccel(deals) {
+    if (deals <= 3) return 1.0;
+    if (deals === 4) return 1.2;
+    if (deals === 5) return 1.4;
+    if (deals === 6) return 1.6;
+    if (deals === 7) return 1.8;
+    return 2.0;
+  }
+
+  function makeRow(label, value) {
+    return '<div class="result-row"><span class="rlabel">' + label + '</span><span class="rvalue">' + value + '</span></div>';
+  }
+
+  function makeSep() {
+    return '<hr class="sep">';
+  }
+
+  function renderResult(title, bigNum, rows, extraClass) {
+    return '<div class="result-card ' + (extraClass || '') + '">' +
+      '<h3>' + title + '</h3>' +
+      '<div class="big-number">' + bigNum + '</div>' +
+      '<div class="result-breakdown">' + rows.join('') + '</div></div>';
+  }
+
+  /* ========== CORE COMMISSION FORMULA ========== */
+  function computeCommission(target, variable, deals, mrr, ramp) {
+    var result = {
+      commission: 0,
+      achievement: 0,
+      workAch: 0,
+      wasCapped: false,
+      effTarget: 0,
+      zone: '',
+      details: []
+    };
+
+    // M0 = no commission
+    if (ramp === 0) {
+      result.zone = 'M0';
+      result.details.push({ l: 'Ramp Month', v: 'M0 - No target, no commission' });
+      return result;
+    }
+
+    // Effective target based on ramp
+    var rampFactor = (ramp === 1) ? 0.5 : 1.0;
+    var effTarget = target * rampFactor;
+    result.effTarget = effTarget;
+
+    // Achievement %
+    var achievement = 0;
+    if (effTarget > 0) {
+      achievement = (mrr / effTarget) * 100;
+    }
+    result.achievement = achievement;
+
+    // Cap at 175%
+    var wasCapped = achievement > 175;
+    var workAch = Math.min(achievement, 175);
+    result.wasCapped = wasCapped;
+    result.workAch = workAch;
+
+    // Accelerator
+    var accel = getAccel(deals);
+
+    // --- BELOW 70%: no commission ---
+    if (workAch < 70) {
+      result.commission = 0;
+      result.zone = 'below-threshold';
+      result.details.push({ l: 'Zone', v: '<span class="badge badge-danger">Below 70% - No Commission</span>' });
+      return result;
+    }
+
+    // --- 70% to 99.9%: decelerator ---
+    if (workAch < 100) {
+      var underPct = 100 - workAch;
+      var penalty = (underPct / 100) * variable * 2;
+      var comm = variable - penalty;
+      if (comm < 0) { comm = 0; }
+      result.commission = comm;
+      result.zone = 'decelerated';
+      result.details.push({ l: 'Zone', v: '<span class="badge badge-warning">70%-99% - 2x Decelerator</span>' });
+      result.details.push({ l: 'Base (100%)', v: fmt(variable) });
+      result.details.push({ l: 'Under by', v: pct(underPct) });
+      result.details.push({ l: 'Penalty (' + pct(underPct) + ' x 2)', v: pct(underPct) + ' x ' + fmt(variable) + ' x 2 = -' + fmt(penalty) });
+      return result;
+    }
+
+    // --- 100%+: accelerator ---
+    var overPct = workAch - 100;
+
+    // M1 special rule: capped at base until full target exceeded
+    if (ramp === 1 && mrr <= target) {
+      result.commission = variable;
+      result.zone = 'M1-capped';
+      result.details.push({ l: 'Zone', v: '<span class="badge badge-info">M1 - Capped at 100%</span>' });
+      result.details.push({ l: 'Note', v: 'Full target is ' + fmt(target) + '. Exceeding it unlocks accelerators.' });
+      result.details.push({ l: 'Commission', v: fmt(variable) + ' (base at 100%)' });
+      return result;
+    }
+
+    // Standard above 100%
+    var overComm = (overPct / 100) * variable * accel;
+    result.commission = variable + overComm;
+    result.zone = 'accelerated';
+    result.details.push({ l: 'Zone', v: '<span class="badge badge-success">Above 100% - Accelerator Active</span>' });
+    result.details.push({ l: 'Accelerator', v: accel + 'x (' + deals + ' deal' + (deals !== 1 ? 's' : '') + ')' });
+    result.details.push({ l: 'Base (100%)', v: fmt(variable) });
+    if (overPct > 0) {
+      result.details.push({ l: 'Over (' + pct(overPct) + ')', v: pct(overPct) + ' x ' + fmt(variable) + ' x ' + accel + ' = ' + fmt(overComm) });
+    }
+    return result;
+  }
+
+  /* ========== TAB SWITCHING ========== */
+  function switchTab(t) {
+    getEl('tab-comm').className = 'tab' + (t === 'comm' ? ' active' : '');
+    getEl('tab-claw').className = 'tab' + (t === 'claw' ? ' active' : '');
+    getEl('panel-comm').className = 'panel' + (t === 'comm' ? ' active' : '');
+    getEl('panel-claw').className = 'panel' + (t === 'claw' ? ' active' : '');
+  }
+
+  /* ========== COMMISSION CALCULATOR ========== */
+  function calcComm() {
+    var ramp = getInt('c-ramp');
+    var target = getVal('c-target');
+    var variable = getVal('c-variable');
+    var deals = getInt('c-deals');
+    var mrr = getVal('c-mrr');
+
+    var r = computeCommission(target, variable, deals, mrr, ramp);
+
+    var rows = [];
+    rows.push(makeRow('MRR Generated', fmt(mrr)));
+    rows.push(makeRow('Effective Target', fmt(r.effTarget) + (ramp === 1 ? ' (50% of ' + fmt(target) + ')' : '')));
+    rows.push(makeRow('Achievement', pct(r.achievement) + (r.wasCapped ? ' &rarr; Capped at 175%' : '')));
+    rows.push(makeSep());
+
+    for (var i = 0; i < r.details.length; i++) {
+      rows.push(makeRow(r.details[i].l, r.details[i].v));
+    }
+
+    rows.push(makeSep());
+    rows.push(makeRow('Variable (base at 100%)', fmt(variable)));
+
+    getEl('comm-result').innerHTML = renderResult('Total Commission Earned', fmt(r.commission), rows);
+  }
+
+  /* ========== CLAWBACK CALCULATOR ========== */
+  function calcClaw() {
+    var target = getVal('k-target');
+    var variable = getVal('k-variable');
+    var deals = getInt('k-deals');
+    var mrr0 = getVal('k-mrr0');
+    var churn = getVal('k-churn');
+    var ramp = getInt('k-ramp');
+
+    // 1. Original commission at M0
+    var orig = computeCommission(target, variable, deals, mrr0, ramp);
+
+    // 2. Adjusted MRR after churn
+    var adjustedMrr = mrr0 - churn;
+    if (adjustedMrr < 0) { adjustedMrr = 0; }
+
+    // 3. Recalculated commission with adjusted MRR
+    var recalc = computeCommission(target, variable, deals, adjustedMrr, ramp);
+
+    // 4. Deduction = what was paid minus what should have been paid
+    var deduction = orig.commission - recalc.commission;
+    if (deduction < 0) { deduction = 0; }
+
+    // Build output
+    var rows = [];
+
+    rows.push(makeRow('MRR Target', fmt(target)));
+    rows.push(makeRow('Variable', fmt(variable)));
+    rows.push(makeRow('Deals', String(deals)));
+    rows.push(makeSep());
+
+    // Original M0
+    rows.push(makeRow('<strong>M0 - Original</strong>', ''));
+    rows.push(makeRow('M0 MRR', fmt(mrr0)));
+    rows.push(makeRow('M0 Achievement', pct(orig.achievement) + (orig.wasCapped ? ' &rarr; Capped at 175%' : '')));
+    rows.push(makeRow('M0 Commission Paid', fmt(orig.commission)));
+    for (var i = 0; i < orig.details.length; i++) {
+      rows.push(makeRow('&nbsp;&nbsp;' + orig.details[i].l, orig.details[i].v));
+    }
+    rows.push(makeSep());
+
+    // M4 After Churn
+    rows.push(makeRow('<strong>M4 - After Churn</strong>', ''));
+    rows.push(makeRow('MRR Churn', fmt(churn)));
+    rows.push(makeRow('Adjusted MRR', fmt(mrr0) + ' - ' + fmt(churn) + ' = ' + fmt(adjustedMrr)));
+    rows.push(makeRow('New Achievement', pct(recalc.achievement) + (recalc.wasCapped ? ' &rarr; Capped at 175%' : '')));
+    rows.push(makeRow('Recalculated Commission', fmt(recalc.commission)));
+    for (var j = 0; j < recalc.details.length; j++) {
+      rows.push(makeRow('&nbsp;&nbsp;' + recalc.details[j].l, recalc.details[j].v));
+    }
+    rows.push(makeSep());
+
+    // Final
+    rows.push(makeRow('Originally Paid', fmt(orig.commission)));
+    rows.push(makeRow('Should Have Been Paid', fmt(recalc.commission)));
+    rows.push(makeRow('<strong>Deduction from M4 Commission</strong>', '<strong>' + fmt(deduction) + '</strong>'));
+
+    var cardClass = '';
+    var headline = '';
+    if (deduction === 0) {
+      cardClass = 'clawback-positive';
+      headline = fmt(0) + ' deduction';
+    } else if (recalc.zone === 'below-threshold') {
+      cardClass = 'clawback-negative';
+      headline = '-' + fmt(deduction) + ' (Full Clawback)';
+    } else {
+      cardClass = 'clawback-negative';
+      headline = '-' + fmt(deduction);
+    }
+
+    getEl('claw-result').innerHTML = renderResult('Retention Adjustment', headline, rows, cardClass);
+  }
+</script>
+
+</body>
+</html>
