@@ -262,7 +262,7 @@
   function getEl(id) { return document.getElementById(id); }
   function getVal(id) { var el = document.getElementById(id); return el ? (parseFloat(el.value) || 0) : 0; }
   function getInt(id) { var el = document.getElementById(id); return el ? (parseInt(el.value, 10) || 0) : 0; }
-  function fmt(n) { return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function fmt(n) { return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 }); }
   function pct(n) { return n.toFixed(1) + '%'; }
 
   function getAccel(deals) {
